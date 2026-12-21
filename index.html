@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuzzy Arena – CSE440</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a small arcade cabinet for a university AI project, confident and readable
+   IDEA: an arcade machine whose side panel is a lab readout of the enemy's mind
+   PICTURE: the playable arena itself, top of page, framed like a cabinet screen
+   COLOUR and TYPE: night navy ground, state colours blue/amber/red as the only accents; Rajdhani headings, Inter body
+   LAYOUT: title, then arena + live fuzzy inspector side by side, then controls and round results; stacks below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#0b0e16);--ink:light-dark(#141823,#e6e9f2);--mut:light-dark(#566078,#8d96ad);--card:light-dark(#ffffff,#141a26);--line:light-dark(#d5dbe7,#232b3b);--flee:#4f95ff;--kite:#f0c43c;--charge:#eb4646;--you:#78e68c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1340px;margin:0 auto}
+h1{font:700 clamp(30px,4vw,46px)/1.05 Rajdhani,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:700 24px/1.1 Rajdhani,sans-serif;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 18px;max-width:70ch}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.cab{background:#05070c;border-radius:14px;padding:10px;box-shadow:0 18px 40px -18px #000c,inset 0 0 0 1px #ffffff14}
+.screen{position:relative;border-radius:8px;overflow:hidden;aspect-ratio:3/2;background:#12141c}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.over{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:10px;background:#000a;color:#eef1f8;padding:16px}
+.over b{font:700 clamp(24px,3.4vw,38px)/1.05 Rajdhani,sans-serif}
+.over p{margin:0;color:#c4cadb}
+.hide{display:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--kite);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg)}
+.legend{display:flex;gap:14px;margin-left:auto;font-size:14px;color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:14px}
+.step{margin:12px 0 4px;font:700 15px Rajdhani,sans-serif;letter-spacing:.02em;color:var(--mut)}
+.row{display:grid;grid-template-columns:7.2em 1fr;gap:6px;align-items:center;margin:3px 0}
+.mf{display:flex;gap:4px}.mf span{flex:1;font-size:12px;border-radius:6px;padding:2px 4px;background:color-mix(in srgb,var(--kite) calc(var(--v)*60%),transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rule{display:flex;gap:8px;font-size:13px;margin:2px 0}.rule b{width:2.6em;text-align:right;flex:none}
+.out{font:700 30px/1 Rajdhani,sans-serif;margin-top:6px}
+.meter{height:10px;border-radius:6px;background:linear-gradient(90deg,var(--flee) 0 35%,var(--kite) 35% 65%,var(--charge) 65%);position:relative;margin:8px 0 2px}
+.meter i{position:absolute;top:-4px;width:4px;height:18px;background:var(--ink);border-radius:2px;transform:translateX(-2px)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;margin-top:16px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+kbd{font:600 13px Inter,sans-serif;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:1px 7px;background:var(--bg)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mut)}
+.scroll{overflow-x:auto}
+.note{color:var(--mut);font-size:13px;margin:8px 0 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Fuzzy Arena</h1>
+  <p class="sub">CSE440 project by Rimi Sarker and MD Samiur Rahman Himal. Each enemy runs a Mamdani fuzzy inference system written from scratch: own health, distance and your health go in, aggression comes out. Low aggression means flee, middle means kite and shoot, high means charge.</p>
+
+  <div class="main">
+    <div>
+      <div class="cab"><div class="screen">
+        <canvas id="cv" width="960" height="640" aria-label="Fuzzy Arena game"></canvas>
+        <div class="over" id="over"><b id="ot">Click or press any key to start</b><p id="op">WASD to move · arrow keys to shoot · Space or click shoots at the cursor</p></div>
+      </div></div>
+      <div class="bar">
+        <button id="bF" class="on">Fuzzy enemies</button>
+        <button id="bC">Crisp (if-else) enemies</button>
+        <button id="bR">Restart</button>
+        <div class="legend"><span><i class="dot" style="background:var(--flee)"></i>Flee</span><span><i class="dot" style="background:var(--kite)"></i>Kite</span><span><i class="dot" style="background:var(--charge)"></i>Charge</span></div>
+      </div>
+    </div>
+
+    <aside class="panel" aria-live="off">
+      <h2>Fuzzy inspector</h2>
+      <div class="note" style="margin:0">Shows the enemy nearest your cursor (white ring).</div>
+      <div id="insp"><p class="note">Start the game to see the inference steps.</p></div>
+    </aside>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <h2>Controls</h2>
+      <div class="keys">
+        <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>Move</span>
+        <span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></span><span>Shoot in that direction (two keys for diagonals)</span>
+        <span><kbd>Space</kbd> / click</span><span>Shoot toward the cursor</span>
+        <span><kbd>C</kbd></span><span>Switch fuzzy / crisp enemies</span>
+        <span><kbd>R</kbd></span><span>Restart</span>
+      </div>
+      <p class="note">Needs a keyboard. The Python version (pygame) has the same rules and balance.</p>
+    </div>
+    <div class="panel">
+      <h2>Round results</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Mode</th><th>Rounds</th><th>Avg wave</th><th>Avg kills</th><th>Avg survived</th><th>Flee %</th><th>Kite %</th><th>Charge %</th></tr></thead>
+        <tbody id="sum"><tr><td colspan="8" style="text-align:left;color:var(--mut)">No finished rounds yet.</td></tr></tbody>
+      </table></div>
+      <div class="bar"><button id="bCopy">Copy results as CSV</button><span class="note" id="cmsg" style="margin:0"></span></div>
+      <p class="note">Results are kept in this page only and clear when you reload it.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+// ---------------- fuzzy engine (port of fuzzy.py)
+const trimf=(a,b,c)=>x=>x===b?1:(a<x&&x<b)?(x-a)/(b-a):(b<x&&x<c)?(c-x)/(c-b):0;
+const trapmf=(a,b,c,d)=>x=>(b<=x&&x<=c)?1:(a<x&&x<b)?(x-a)/(b-a):(c<x&&x<d)?(d-x)/(d-c):0;
+const V=(name,lo,hi,terms)=>({name,lo,hi,terms});
+const health=V('health',0,100,{low:trapmf(0,0,20,45),medium:trimf(25,50,75),high:trapmf(55,80,100,100)});
+const distance=V('distance',0,700,{near:trapmf(0,0,100,220),medium:trimf(150,300,450),far:trapmf(380,520,700,700)});
+const phealth=V('player_health',0,100,{weak:trapmf(0,0,20,45),medium:trimf(25,50,75),strong:trapmf(55,80,100,100)});
+const aggr=V('aggression',0,100,{flee:trapmf(0,0,15,40),cautious:trimf(30,50,70),aggressive:trapmf(60,85,100,100)});
+const R=(c,o)=>({c,o});
+const rules=[R([['health','low'],['distance','near']],'flee'),R([['health','low'],['distance','medium']],'flee'),R([['health','low'],['distance','far']],'cautious'),R([['health','low'],['player_health','strong']],'flee'),R([['health','low'],['player_health','weak']],'aggressive'),R([['health','medium'],['distance','medium']],'cautious'),R([['health','medium'],['player_health','strong']],'cautious'),R([['health','medium'],['player_health','weak']],'aggressive'),R([['health','medium'],['distance','far']],'aggressive'),R([['health','high'],['distance','near']],'aggressive'),R([['health','high'],['distance','far']],'aggressive'),R([['health','high'],['player_health','weak']],'aggressive'),R([['health','high'],['player_health','strong'],['distance','medium']],'cautious')];
+const inputs=[health,distance,phealth];
+function infer(vals){
+  const fz={};
+  for(const v of inputs){const x=Math.max(v.lo,Math.min(v.hi,vals[v.name]));fz[v.name]={};for(const t in v.terms)fz[v.name][t]=v.terms[t](x)}
+  const act=rules.map(r=>[r,Math.min(...r.c.map(([v,t])=>fz[v][t]))]);
+  const clip={flee:0,cautious:0,aggressive:0};
+  for(const [r,s] of act)clip[r.o]=Math.max(clip[r.o],s);
+  let num=0,den=0;
+  for(let i=0;i<201;i++){const x=i/2;let mu=0;for(const t in aggr.terms)mu=Math.max(mu,Math.min(clip[t],aggr.terms[t](x)));num+=x*mu;den+=mu}
+  return [den>0?num/den:50,{fz,act,clip}];
+}
+// ---------------- game (port of game.py)
+const W=960,H=640,FLEE='FLEE',KITE='KITE',CHARGE='CHARGE';
+const COL={FLEE:'#4f95ff',KITE:'#f0c43c',CHARGE:'#eb4646'};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const unit=(dx,dy)=>{const d=Math.hypot(dx,dy);return d>1e-6?[dx/d,dy/d,d]:[0,0,0]};
+const stateFrom=a=>a<35?FLEE:a<65?KITE:CHARGE;
+const crisp=(hp,dist,php)=>hp<35?(dist<300?15:50):(php<35||dist>400)?85:50;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+let mode='fuzzy',g,running=false;const results=[];
+function newGame(){g={p:{x:W/2,y:H/2,hp:100,cd:0,R:14},en:[],bul:[],wave:0,kills:0,t:0,over:false,st:{FLEE:0,KITE:0,CHARGE:0}};nextWave()}
+function nextWave(){g.wave++;for(let i=0;i<1+g.wave;i++){let x,y;do{x=rnd(30,W-30);y=rnd(30,H-30)}while(Math.hypot(x-g.p.x,y-g.p.y)<=320);g.en.push({x,y,hp:100,aggr:50,state:KITE,info:null,thk:rnd(0,.2),fcd:rnd(1.5,2.5),orbit:Math.random()<.5?-1:1,R:13})}}
+function think(e,dist){if(mode==='fuzzy'){[e.aggr,e.info]=infer({health:e.hp,distance:dist,player_health:g.p.hp})}else{e.aggr=crisp(e.hp,dist,g.p.hp);e.info=null}e.state=stateFrom(e.aggr)}
+function update(dt,move,aim,shooting){
+  if(g.over)return;g.t+=dt;const p=g.p;
+  const [mx,my]=unit(move[0],move[1]);p.x=clamp(p.x+mx*260*dt,p.R,W-p.R);p.y=clamp(p.y+my*260*dt,p.R,H-p.R);
+  p.cd-=dt;if(shooting&&p.cd<=0){const [ux,uy]=unit(aim[0]-p.x,aim[1]-p.y);if(ux||uy){g.bul.push({x:p.x,y:p.y,vx:ux*600,vy:uy*600,dmg:25,f:true,alive:true});p.cd=.17}}
+  for(const e of g.en){
+    const [ux,uy,dist]=unit(p.x-e.x,p.y-e.y);
+    e.thk-=dt;if(e.thk<=0){think(e,dist);e.thk=.2}
+    g.st[e.state]+=dt;let vx,vy,sp,iv;
+    if(e.state===CHARGE){vx=ux;vy=uy;sp=135;iv=1.3}
+    else if(e.state===KITE){const rad=clamp((dist-260)/120,-1,1),tx=-uy*e.orbit,ty=ux*e.orbit;[vx,vy]=unit(ux*rad+tx*.8,uy*rad+ty*.8);sp=105;iv=1.9}
+    else{vx=-ux;vy=-uy;sp=145;iv=0;e.hp=Math.min(100,e.hp+5*dt)}
+    const nx=e.x+vx*sp*dt,ny=e.y+vy*sp*dt;
+    if(!(e.R<=nx&&nx<=W-e.R&&e.R<=ny&&ny<=H-e.R))e.orbit*=-1;
+    e.x=clamp(nx,e.R,W-e.R);e.y=clamp(ny,e.R,H-e.R);
+    if(dist<e.R+p.R+2)p.hp-=18*dt;
+    e.fcd-=dt;if(iv&&e.fcd<=0&&dist<550){const a=Math.atan2(uy,ux)+rnd(-.12,.12);g.bul.push({x:e.x,y:e.y,vx:Math.cos(a)*260,vy:Math.sin(a)*260,dmg:4,f:false,alive:true});e.fcd=iv}
+  }
+  for(const b of g.bul){b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x<0||b.x>W||b.y<0||b.y>H){b.alive=false;continue}
+    if(b.f){for(const e of g.en)if(Math.hypot(b.x-e.x,b.y-e.y)<e.R+3){e.hp-=b.dmg;b.alive=false;break}}
+    else if(Math.hypot(b.x-p.x,b.y-p.y)<p.R+3){p.hp-=b.dmg;b.alive=false}}
+  g.bul=g.bul.filter(b=>b.alive);
+  const alive=g.en.filter(e=>e.hp>0);g.kills+=g.en.length-alive.length;g.en=alive;if(!g.en.length)nextWave();
+  if(p.hp<=0){p.hp=0;g.over=true;endRound()}
+}
+// ---------------- rendering
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let mouse=[W/2,H/2],mdown=false;const keys=new Set();
+function draw(){
+  ctx.fillStyle='#12141c';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#1b1f2b';ctx.lineWidth=1;ctx.beginPath();
+  for(let x=0;x<=W;x+=40){ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,H)}for(let y=0;y<=H;y+=40){ctx.moveTo(0,y+.5);ctx.lineTo(W,y+.5)}ctx.stroke();
+  for(const b of g.bul){ctx.fillStyle=b.f?'#b4ffb4':'#ff8c78';ctx.beginPath();ctx.arc(b.x,b.y,3.2,0,7);ctx.fill()}
+  const tg=nearest();
+  for(const e of g.en){const c=COL[e.state];
+    ctx.fillStyle=c+'33';ctx.beginPath();ctx.arc(e.x,e.y,e.R+6,0,7);ctx.fill();
+    ctx.fillStyle=c;ctx.beginPath();ctx.arc(e.x,e.y,e.R,0,7);ctx.fill();
+    if(e===tg){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(e.x,e.y,e.R+7,0,7);ctx.stroke()}
+    ctx.fillStyle='#3a3f4a';ctx.fillRect(e.x-16,e.y-e.R-11,32,4);ctx.fillStyle='#5ad26e';ctx.fillRect(e.x-16,e.y-e.R-11,32*Math.max(0,e.hp)/100,4);
+    ctx.fillStyle=c;ctx.font='600 13px Inter,sans-serif';ctx.textAlign='center';ctx.fillText(e.aggr.toFixed(0),e.x,e.y+e.R+15)}
+  const p=g.p,[ux,uy]=unit(aimPoint()[0]-p.x,aimPoint()[1]-p.y);
+  ctx.strokeStyle='#c8ffc8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+ux*22,p.y+uy*22);ctx.stroke();
+  ctx.fillStyle='#78e68c';ctx.beginPath();ctx.arc(p.x,p.y,p.R,0,7);ctx.fill();
+  ctx.textAlign='left';ctx.fillStyle='#e6e6e6';ctx.font='700 22px Rajdhani,sans-serif';
+  ctx.fillText(`${mode.toUpperCase()}   Wave ${g.wave}   Kills ${g.kills}   ${g.t.toFixed(0)}s`,14,28);
+  ctx.fillStyle='#46222a';ctx.fillRect(14,38,200,10);ctx.fillStyle='#5ad26e';ctx.fillRect(14,38,2*p.hp,10);
+}
+function nearest(){let b=null,bd=1e9;for(const e of g.en){const d=Math.hypot(e.x-mouse[0],e.y-mouse[1]);if(d<bd){bd=d;b=e}}return b}
+function aimPoint(){const sx=(keys.has('ArrowRight')?1:0)-(keys.has('ArrowLeft')?1:0),sy=(keys.has('ArrowDown')?1:0)-(keys.has('ArrowUp')?1:0);return (sx||sy)?[g.p.x+sx*100,g.p.y+sy*100]:mouse}
+const insp=document.getElementById('insp');const SH={health:'hp',distance:'dist',player_health:'p_hp'};
+function inspector(){
+  const e=nearest();if(!e){insp.innerHTML='<p class="note">Waiting for the next wave…</p>';return}
+  const meter=`<div class="meter"><i style="left:${e.aggr}%"></i></div><div class="ticks"><span>0 flee</span><span>35</span><span>65</span><span>charge 100</span></div>`;
+  const outv=`<div class="out" style="color:${COL[e.state]}">${e.aggr.toFixed(1)} → ${e.state}</div>`;
+  if(!e.info){insp.innerHTML=`<div class="step">Crisp mode</div><p style="margin:0">Plain if-else thresholds. Each value is either in or out of a category, with no degrees of membership.</p><div class="step">Output</div>${outv}${meter}`;return}
+  const {fz,act,clip}=e.info;
+  const s1=inputs.map(v=>`<div class="row"><span>${v.name.replace('_',' ')}</span><div class="mf">${Object.entries(fz[v.name]).map(([t,d])=>`<span style="--v:${d.toFixed(2)}" title="${t}">${t} ${d.toFixed(2)}</span>`).join('')}</div></div>`).join('');
+  const fired=act.filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const s2=fired.length?fired.map(([r,s])=>`<div class="rule"><b>${s.toFixed(2)}</b><span>${r.c.map(([v,t])=>SH[v]+'='+t).join(' & ')} → ${r.o}</span></div>`).join(''):'<div class="note">No rule fired</div>';
+  const s3=Object.entries(clip).map(([t,v])=>`${t} ${v.toFixed(2)}`).join(' · ');
+  insp.innerHTML=`<div class="step">1 · Fuzzification</div>${s1}<div class="step">2 · Fired rules (strength = min)</div>${s2}<div class="step">3 · Aggregation (max per term)</div><div>${s3}</div><div class="step">4 · Centroid defuzzification</div>${outv}${meter}`;
+}
+// ---------------- results
+const sumEl=document.getElementById('sum');
+function endRound(){const tot=Object.values(g.st).reduce((a,b)=>a+b,0)||1;results.push({mode,wave:g.wave,kills:g.kills,t:g.t,flee:100*g.st.FLEE/tot,kite:100*g.st.KITE/tot,charge:100*g.st.CHARGE/tot});renderSum();
+  showOver(`Game over · ${mode} enemies`,`Wave ${g.wave} · ${g.kills} kills · survived ${g.t.toFixed(1)} s. Press R or click to play again, C to switch mode.`)}
+function renderSum(){const rows=['fuzzy','crisp'].map(m=>{const r=results.filter(x=>x.mode===m);if(!r.length)return '';const av=k=>(r.reduce((a,x)=>a+x[k],0)/r.length);
+  return `<tr><td>${m==='fuzzy'?'Fuzzy':'Crisp'}</td><td>${r.length}</td><td>${av('wave').toFixed(1)}</td><td>${av('kills').toFixed(1)}</td><td>${av('t').toFixed(1)} s</td><td>${av('flee').toFixed(1)}</td><td>${av('kite').toFixed(1)}</td><td>${av('charge').toFixed(1)}</td></tr>`}).join('');
+  sumEl.innerHTML=rows||'<tr><td colspan="8" style="text-align:left;color:var(--mut)">No finished rounds yet.</td></tr>'}
+document.getElementById('bCopy').addEventListener('click',async()=>{const m=document.getElementById('cmsg');
+  const csv='mode,wave,kills,survived_s,flee_pct,kite_pct,charge_pct\n'+results.map(r=>[r.mode,r.wave,r.kills,r.t.toFixed(1),r.flee.toFixed(1),r.kite.toFixed(1),r.charge.toFixed(1)].join(',')).join('\n');
+  try{await navigator.clipboard.writeText(csv);m.textContent=results.length?`Copied ${results.length} rounds.`:'Copied (no rounds yet).'}catch(e){m.textContent='Copy was blocked by the browser.'}});
+// ---------------- controls and loop
+const over=document.getElementById('over'),ot=document.getElementById('ot'),op=document.getElementById('op');
+function showOver(a,b){ot.textContent=a;op.textContent=b;over.classList.remove('hide');running=false}
+function start(){if(g.over)newGame();over.classList.add('hide');running=true;last=performance.now()}
+function setMode(m){mode=m;document.getElementById('bF').classList.toggle('on',m==='fuzzy');document.getElementById('bC').classList.toggle('on',m==='crisp');newGame();showOver(`${m==='fuzzy'?'Fuzzy':'Crisp'} enemies`,'Click or press any key to start.')}
+document.getElementById('bF').addEventListener('click',()=>setMode('fuzzy'));
+document.getElementById('bC').addEventListener('click',()=>setMode('crisp'));
+document.getElementById('bR').addEventListener('click',()=>{newGame();start()});
+over.addEventListener('click',start);
+const toCanvas=ev=>{const r=cv.getBoundingClientRect();return[(ev.clientX-r.left)*W/r.width,(ev.clientY-r.top)*H/r.height]};
+cv.addEventListener('mousemove',ev=>{mouse=toCanvas(ev)});
+cv.addEventListener('mousedown',ev=>{mouse=toCanvas(ev);mdown=true});
+window.addEventListener('mouseup',()=>{mdown=false});
+const GAME=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','w','a','s','d','W','A','S','D'];
+window.addEventListener('keydown',ev=>{
+  if(ev.target.closest&&ev.target.closest('button')&&(ev.key===' '||ev.key==='Enter'))return;
+  if(GAME.includes(ev.key))ev.preventDefault();
+  const k=ev.key.length===1?ev.key.toLowerCase():ev.key;
+  if(k==='c'){setMode(mode==='fuzzy'?'crisp':'fuzzy');return}
+  if(k==='r'){newGame();start();return}
+  if(!running){start()}
+  keys.add(k)});
+window.addEventListener('keyup',ev=>{keys.delete(ev.key.length===1?ev.key.toLowerCase():ev.key)});
+window.addEventListener('blur',()=>{keys.clear();mdown=false});
+let last=performance.now(),acc=0;
+function loop(now){const dt=Math.min((now-last)/1000,.05);last=now;
+  if(running){const mv=[(keys.has('d')?1:0)-(keys.has('a')?1:0),(keys.has('s')?1:0)-(keys.has('w')?1:0)];
+    const ap=aimPoint(),arrows=ap!==mouse;update(dt,mv,ap,arrows||mdown||keys.has(' '))}
+  draw();acc+=dt;if(acc>.1){acc=0;inspector()}
+  requestAnimationFrame(loop)}
+newGame();draw();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
