@@ -2,7 +2,7 @@
 
 A top-down 2D arena shooter in which every enemy decides how to act using a **Mamdani fuzzy inference system written from scratch** in Python, with no fuzzy logic library.
 
-CSE440: Artificial Intelligence, North South University, Fall 2026, by **Rimi Sarker** and **MD Samiur Rahman Himal**. Course instructor: Dr. Md. Sazzad Hossain.
+CSE440: Artificial Intelligence, North South University, Fall 2026, by **Rimi Sarker**. Course instructor: Dr. Md. Sazzad Hossain.
 
 ![Game screen with the Fuzzy Inspector open](screenshot.png)
 
